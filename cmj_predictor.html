@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Predictor de Potencia CMJ</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --card: #161f35;
+    --border: #1e2d4a;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --danger: #f43f5e;
+    --warn: #f59e0b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 3rem;
+    padding-top: 1rem;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.3);
+    color: var(--accent);
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.3rem 1rem;
+    border-radius: 999px;
+    margin-bottom: 1rem;
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 60%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.75rem;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 0.85rem;
+    max-width: 500px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+
+  /* Section titles */
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Model selector */
+  .model-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+
+  .model-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    color: var(--text);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .model-btn:hover {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.05);
+  }
+
+  .model-btn.active {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    box-shadow: 0 0 20px rgba(0,212,255,0.1);
+  }
+
+  .model-btn .model-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .model-btn .model-pop {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .model-btn .model-r2 {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    font-size: 0.7rem;
+    color: var(--accent3);
+    font-weight: 500;
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 0.6rem;
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    margin-top: 0.3rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .tag-all { background: rgba(0,212,255,0.15); color: var(--accent); }
+  .tag-nohiper { background: rgba(16,185,129,0.15); color: var(--accent3); }
+  .tag-hiper { background: rgba(124,58,237,0.15); color: #a78bfa; }
+
+  /* Form */
+  .form-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .inputs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .field label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .field .field-desc {
+    font-size: 0.6rem;
+    color: #334155;
+    margin-top: -0.2rem;
+  }
+
+  .field input, .field select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+    -webkit-appearance: none;
+  }
+
+  .field input:focus, .field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+  }
+
+  .field select option { background: var(--surface); }
+
+  /* Optional real value */
+  .optional-card {
+    background: rgba(16,185,129,0.05);
+    border: 1px solid rgba(16,185,129,0.2);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .optional-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    margin-bottom: 0;
+  }
+
+  .optional-toggle input[type=checkbox] {
+    appearance: none;
+    width: 36px;
+    height: 20px;
+    background: var(--border);
+    border-radius: 999px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .optional-toggle input[type=checkbox]::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 14px; height: 14px;
+    background: white;
+    border-radius: 50%;
+    transition: left 0.2s;
+  }
+
+  .optional-toggle input[type=checkbox]:checked {
+    background: var(--accent3);
+  }
+
+  .optional-toggle input[type=checkbox]:checked::after {
+    left: 19px;
+  }
+
+  .optional-label {
+    font-size: 0.8rem;
+    color: var(--accent3);
+    font-weight: 500;
+  }
+
+  .real-val-input {
+    margin-top: 1rem;
+    display: none;
+  }
+
+  .real-val-input.visible { display: block; }
+
+  /* Predict button */
+  .btn-predict {
+    width: 100%;
+    padding: 1rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    text-transform: uppercase;
+  }
+
+  .btn-predict:hover { opacity: 0.9; }
+  .btn-predict:active { transform: scale(0.99); }
+
+  /* Results */
+  .results-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    display: none;
+    animation: fadeUp 0.4s ease;
+  }
+
+  .results-card.visible { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .main-result {
+    text-align: center;
+    padding: 1.5rem;
+    background: linear-gradient(135deg, rgba(0,212,255,0.05), rgba(124,58,237,0.05));
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: 12px;
+    margin-bottom: 1.5rem;
+  }
+
+  .main-result .label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 0.5rem;
+  }
+
+  .main-result .value {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.5rem, 8vw, 4rem);
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .main-result .unit {
+    font-size: 1rem;
+    color: var(--muted);
+    margin-left: 0.3rem;
+  }
+
+  .main-result .model-used {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+
+  /* Stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .stat-box .stat-label {
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.5rem;
+  }
+
+  .stat-box .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .stat-box.highlight .stat-value { color: var(--accent3); }
+  .stat-box.warn-box .stat-value { color: var(--warn); }
+  .stat-box.danger-box .stat-value { color: var(--danger); }
+
+  /* Comparison bar */
+  .comparison {
+    margin-top: 1.5rem;
+    padding: 1rem;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .comparison-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.75rem;
+  }
+
+  .bar-track {
+    height: 8px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.6s ease;
+  }
+
+  .bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  /* Equation display */
+  .equation-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 1rem;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+
+  .equation-box span { color: var(--accent); }
+
+  /* Abbreviations reference */
+  .abbr-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+  }
+  .abbr-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.62rem;
+    color: var(--muted);
+  }
+  .abbr-item b { color: var(--text); }
+
+  .error-msg {
+    background: rgba(244,63,94,0.1);
+    border: 1px solid rgba(244,63,94,0.3);
+    color: var(--danger);
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    margin-top: 0.75rem;
+    display: none;
+  }
+  .error-msg.visible { display: block; }
+
+  footer {
+    text-align: center;
+    margin-top: 3rem;
+    font-size: 0.65rem;
+    color: #1e3a5f;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">Análisis Secundario · CMJ</div>
+    <h1>Predictor de Potencia<br>en Salto CMJ</h1>
+    <p>Selecciona un modelo predictivo, ingresa los valores clínicos y obtén la estimación de potencia al instante.</p>
+  </header>
+
+  <!-- MODEL SELECTION -->
+  <div class="section-title">01 · Selecciona el Modelo</div>
+  <div class="model-grid" id="modelGrid"></div>
+
+  <!-- FORM -->
+  <div class="form-card" id="formCard">
+    <div class="section-title">02 · Ingresa los Valores</div>
+    <div class="inputs-grid" id="inputsGrid"></div>
+
+    <!-- Optional real value -->
+    <div class="optional-card">
+      <label class="optional-toggle">
+        <input type="checkbox" id="toggleReal">
+        <span class="optional-label">Opcional: ¿Tienes la Potencia Real medida?</span>
+      </label>
+      <div class="real-val-input" id="realValInput">
+        <div class="field" style="max-width:220px; margin-top:0.5rem;">
+          <label>Potencia Real (Watts)</label>
+          <input type="number" id="realValue" placeholder="ej: 2850" step="0.01">
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-predict" onclick="predict()">⚡ Calcular Predicción</button>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results-card" id="resultsCard">
+    <div class="section-title">03 · Resultados</div>
+
+    <div class="main-result">
+      <div class="label">Potencia Predicha</div>
+      <div class="value" id="resPred">—<span class="unit">W</span></div>
+      <div class="model-used" id="resModelUsed"></div>
+    </div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div id="comparisonBlock" style="display:none">
+      <div class="comparison">
+        <div class="comparison-label">Predicho vs Real</div>
+        <div class="bar-track"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+        <div class="bar-labels">
+          <span id="barLeft"></span>
+          <span id="barRight"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="equation-box" id="equationBox"></div>
+  </div>
+
+  <!-- ABBREVIATIONS -->
+  <div style="margin-top:2rem">
+    <div class="section-title">Referencia · Abreviaturas</div>
+    <div class="abbr-list">
+      <div class="abbr-item"><b>IMC</b> Índice de Masa Corporal</div>
+      <div class="abbr-item"><b>MM</b> Masa Muscular (kg)</div>
+      <div class="abbr-item"><b>%M</b> Porcentaje Muscular</div>
+      <div class="abbr-item"><b>IFF</b> Índice Masa Libre de Grasa</div>
+      <div class="abbr-item"><b>IG</b> Índice de Grasa</div>
+      <div class="abbr-item"><b>MMag</b> Masa Magra (kg)</div>
+      <div class="abbr-item"><b>MLG</b> Masa Libre de Grasa (kg)</div>
+      <div class="abbr-item"><b>MG</b> Masa Grasa (kg)</div>
+      <div class="abbr-item"><b>IMME</b> Índice Masa Muscular Esquelética</div>
+      <div class="abbr-item"><b>%G</b> Porcentaje de Grasa</div>
+      <div class="abbr-item"><b>IPAQ</b> Cuestionario Actividad Física</div>
+      <div class="abbr-item"><b>Score TB</b> Test de Beighton</div>
+      <div class="abbr-item"><b>30CST</b> 30-Second Chair Stand Test (reps)</div>
+      <div class="abbr-item"><b>LT Der</b> Dorsiflexión derecha (°)</div>
+      <div class="abbr-item"><b>Sexo</b> 0 = Masculino, 1 = Femenino</div>
+    </div>
+  </div>
+
+  <footer>
+    Modelos basados en análisis secundario de regresión lineal múltiple · CMJ = Counter Movement Jump<br>
+    R² ajustado reportado en cada modelo · Los resultados son estimaciones clínicas, no diagnósticos
+  </footer>
+
+</div>
+
+<script>
+// ============================================================
+// MODEL DEFINITIONS
+// ============================================================
+const MODELS = [
+  {
+    id: 'mixto',
+    name: 'Mixto',
+    population: 'Toda la Población',
+    tag: 'all',
+    r2: 0.896, rmse: 71,
+    intercept: -275.10,
+    vars: [
+      { key: 'MLG',     label: 'MLG',      desc: 'Masa Libre de Grasa (kg)',    coef: 18.16 },
+      { key: 'MG',      label: 'MG',       desc: 'Masa Grasa (kg)',              coef: 4.05  },
+      { key: 'ScoreTB', label: 'Score TB', desc: 'Puntaje Test de Beighton',     coef: 45.66 },
+      { key: 'CST30',   label: '30CST',    desc: 'Chair Stand Test (reps)',       coef: 1.90  },
+    ],
+    equation: 'Y = -275.10 + 18.16·MLG + 4.05·MG + 45.66·Score_TB + 1.90·30CST'
+  },
+  {
+    id: 'body',
+    name: 'Body',
+    population: 'Toda la Población',
+    tag: 'all',
+    r2: 0.862, rmse: 81.7,
+    intercept: -145.25,
+    vars: [
+      { key: 'IMC', label: 'IMC',  desc: 'Índice de Masa Corporal',        coef: -235.2  },
+      { key: 'MM',  label: 'MM',   desc: 'Masa Muscular (kg)',              coef:  25.92  },
+      { key: 'IFF', label: 'IFF',  desc: 'Índice Masa Libre de Grasa',     coef:  242.47 },
+      { key: 'IG',  label: 'IG',   desc: 'Índice de Grasa',                coef:  244.67 },
+    ],
+    equation: 'Y = -145.25 - 235.2·IMC + 25.92·MM + 242.47·IFF + 244.67·IG'
+  },
+  {
+    id: 'nohiperBody',
+    name: 'NohiperBody',
+    population: 'No Hiperlaxa',
+    tag: 'nohiper',
+    r2: 0.919, rmse: 66.4,
+    intercept: -2769.40,
+    vars: [
+      { key: 'Talla', label: 'Talla', desc: 'Talla (cm)',                   coef:  17.14  },
+      { key: 'MM',    label: 'MM',    desc: 'Masa Muscular (kg)',            coef: 115.25  },
+      { key: 'MMag',  label: 'MMag',  desc: 'Masa Magra (kg)',               coef: -76.40  },
+      { key: 'IFF',   label: 'IFF',   desc: 'Índice Masa Libre de Grasa',   coef: 124.67  },
+      { key: 'IG',    label: 'IG',    desc: 'Índice de Grasa',              coef:  16.95  },
+      { key: 'IMME',  label: 'IMME',  desc: 'Índice Masa Muscular Esq.',    coef: -174.47 },
+    ],
+    equation: 'Y = -2769.40 + 17.14·Talla + 115.25·MM - 76.40·MMag + 124.67·IFF + 16.95·IG - 174.47·IMME'
+  },
+  {
+    id: 'nohiperBody2',
+    name: 'NohiperBody2',
+    population: 'No Hiperlaxa',
+    tag: 'nohiper',
+    r2: 0.900, rmse: 74,
+    intercept: -220.85,
+    vars: [
+      { key: 'MM', label: 'MM', desc: 'Masa Muscular (kg)',  coef: 31.93 },
+      { key: 'IG', label: 'IG', desc: 'Índice de Grasa',    coef: 12.83 },
+    ],
+    equation: 'Y = -220.85 + 31.93·MM + 12.83·IG'
+  },
+  {
+    id: 'nohiperMixto',
+    name: 'NohiperMixto',
+    population: 'No Hiperlaxa',
+    tag: 'nohiper',
+    r2: 0.912, rmse: 69.3,
+    intercept: 67.67,
+    vars: [
+      { key: 'MM',    label: 'MM',    desc: 'Masa Muscular (kg)',            coef:   34.93    },
+      { key: 'PctM',  label: '%M',    desc: 'Porcentaje Muscular (0–1)',     coef: -1033.20   },
+      { key: 'CST30', label: '30CST', desc: 'Chair Stand Test (reps)',       coef:    4.62    },
+    ],
+    equation: 'Y = 67.67 + 34.93·MM - 1033.20·%M + 4.62·30CST'
+  },
+  {
+    id: 'nohiperFuncional',
+    name: 'NohiperFuncional',
+    population: 'No Hiperlaxa',
+    tag: 'nohiper',
+    r2: 0.872, rmse: 83.5,
+    intercept: -665.98,
+    vars: [
+      { key: 'Sexo',  label: 'Sexo',  desc: '0 = Masculino, 1 = Femenino', coef: -136.48, isSelect: true },
+      { key: 'Peso',  label: 'Peso',  desc: 'Peso (kg)',                    coef:    8.83 },
+      { key: 'Talla', label: 'Talla', desc: 'Talla (cm)',                   coef:    4.02 },
+      { key: 'CST30', label: '30CST', desc: 'Chair Stand Test (reps)',       coef:    7.22 },
+    ],
+    equation: 'Y = -665.98 - 136.48·Sexo + 8.83·Peso + 4.02·Talla + 7.22·30CST'
+  },
+  {
+    id: 'hiperFuncional',
+    name: 'HiperFuncional',
+    population: 'Hiperlaxa',
+    tag: 'hiper',
+    r2: 0.915, rmse: 56.7,
+    intercept: 790.96,
+    vars: [
+      { key: 'Sexo',  label: 'Sexo',  desc: '0 = Masculino, 1 = Femenino', coef: -326.76, isSelect: true },
+      { key: 'Edad',  label: 'Edad',  desc: 'Edad (años)',                  coef:   23.20 },
+      { key: 'IPAQ',  label: 'IPAQ',  desc: 'Puntaje IPAQ',                 coef:  -60.05 },
+      { key: 'LTDer', label: 'LT Der',desc: 'Dorsiflexión derecha (°)',     coef:  -10.63 },
+    ],
+    equation: 'Y = 790.96 - 326.76·Sexo + 23.20·Edad - 60.05·IPAQ - 10.63·LT_Der'
+  },
+  {
+    id: 'hiperBody',
+    name: 'HiperBody',
+    population: 'Hiperlaxa',
+    tag: 'hiper',
+    r2: 0.875, rmse: 69,
+    intercept: -856.38,
+    vars: [
+      { key: 'IMC', label: 'IMC',  desc: 'Índice de Masa Corporal',      coef:  -51.63   },
+      { key: 'MLG', label: 'MLG',  desc: 'Masa Libre de Grasa (kg)',      coef:   12.23   },
+      { key: 'IFF', label: 'IFF',  desc: 'Índice Masa Libre de Grasa',   coef:  100.14   },
+      { key: 'PctG',label: '%G',   desc: 'Porcentaje de Grasa (0–1)',     coef: 2049.40   },
+    ],
+    equation: 'Y = -856.38 - 51.63·IMC + 12.23·MLG + 100.14·IFF + 2049.40·%G'
+  },
+];
+
+let currentModel = MODELS[0];
+
+// ============================================================
+// BUILD MODEL BUTTONS
+// ============================================================
+const tagColors = { all: 'tag-all', nohiper: 'tag-nohiper', hiper: 'tag-hiper' };
+const tagLabels = { all: 'Toda la Pob.', nohiper: 'No Hiperlaxa', hiper: 'Hiperlaxa' };
+
+function buildModelGrid() {
+  const grid = document.getElementById('modelGrid');
+  grid.innerHTML = '';
+  MODELS.forEach((m, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'model-btn' + (i === 0 ? ' active' : '');
+    btn.dataset.id = m.id;
+    btn.innerHTML = `
+      <div class="model-name">${m.name}</div>
+      <div class="model-r2">R²=${m.r2}</div>
+      <span class="tag ${tagColors[m.tag]}">${tagLabels[m.tag]}</span>
+    `;
+    btn.onclick = () => selectModel(m.id);
+    grid.appendChild(btn);
+  });
+}
+
+function selectModel(id) {
+  currentModel = MODELS.find(m => m.id === id);
+  document.querySelectorAll('.model-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.id === id);
+  });
+  buildInputs();
+  document.getElementById('resultsCard').classList.remove('visible');
+  document.getElementById('errorMsg').classList.remove('visible');
+}
+
+// ============================================================
+// BUILD INPUTS
+// ============================================================
+function buildInputs() {
+  const grid = document.getElementById('inputsGrid');
+  grid.innerHTML = '';
+  currentModel.vars.forEach(v => {
+    const field = document.createElement('div');
+    field.className = 'field';
+    if (v.isSelect) {
+      field.innerHTML = `
+        <label>${v.label}</label>
+        <div class="field-desc">${v.desc}</div>
+        <select id="inp_${v.key}">
+          <option value="0">0 — Masculino</option>
+          <option value="1">1 — Femenino</option>
+        </select>`;
+    } else {
+      field.innerHTML = `
+        <label>${v.label}</label>
+        <div class="field-desc">${v.desc}</div>
+        <input type="number" id="inp_${v.key}" placeholder="0.00" step="0.01">`;
+    }
+    grid.appendChild(field);
+  });
+}
+
+// ============================================================
+// TOGGLE REAL VALUE
+// ============================================================
+document.getElementById('toggleReal').addEventListener('change', function() {
+  document.getElementById('realValInput').classList.toggle('visible', this.checked);
+});
+
+// ============================================================
+// PREDICT
+// ============================================================
+function predict() {
+  const errorEl = document.getElementById('errorMsg');
+  errorEl.classList.remove('visible');
+
+  // Collect values
+  let Y = currentModel.intercept;
+  let allFilled = true;
+
+  for (const v of currentModel.vars) {
+    const el = document.getElementById(`inp_${v.key}`);
+    const val = parseFloat(el.value);
+    if (el.tagName !== 'SELECT' && (el.value === '' || isNaN(val))) {
+      allFilled = false;
+      break;
+    }
+    const numVal = el.tagName === 'SELECT' ? parseFloat(el.value) : val;
+    Y += v.coef * numVal;
+  }
+
+  if (!allFilled) {
+    errorEl.textContent = '⚠ Por favor, completa todos los campos antes de calcular.';
+    errorEl.classList.add('visible');
+    return;
+  }
+
+  const predicted = Math.round(Y * 100) / 100;
+  const hasReal = document.getElementById('toggleReal').checked;
+  const realVal = hasReal ? parseFloat(document.getElementById('realValue').value) : null;
+
+  // Render main result
+  document.getElementById('resPred').innerHTML = `${predicted.toLocaleString('es', {minimumFractionDigits:1, maximumFractionDigits:1})}<span class="unit"> W</span>`;
+  document.getElementById('resModelUsed').textContent = `Modelo: ${currentModel.name} · R²=${currentModel.r2} · RMSE=${currentModel.rmse} W`;
+
+  // Stats
+  const statsGrid = document.getElementById('statsGrid');
+  statsGrid.innerHTML = '';
+
+  const stats = [
+    { label: 'R² Modelo', value: currentModel.r2, cls: 'highlight' },
+    { label: 'RMSE', value: `${currentModel.rmse} W`, cls: '' },
+    { label: 'Potencia Predicha', value: `${predicted.toFixed(1)} W`, cls: 'highlight' },
+  ];
+
+  if (hasReal && !isNaN(realVal) && realVal !== null) {
+    const error = predicted - realVal;
+    const absError = Math.abs(error);
+    const pctError = (absError / realVal * 100).toFixed(1);
+
+    // Simple descriptive stats using single real value comparison
+    stats.push({ label: 'Valor Real', value: `${realVal.toFixed(1)} W`, cls: '' });
+    stats.push({ label: 'Error (W)', value: `${error >= 0 ? '+' : ''}${error.toFixed(1)} W`, cls: absError > currentModel.rmse ? 'danger-box' : 'warn-box' });
+    stats.push({ label: 'Error (%)', value: `${pctError}%`, cls: absError > currentModel.rmse ? 'danger-box' : 'warn-box' });
+
+    // Comparison bar
+    const compBlock = document.getElementById('comparisonBlock');
+    compBlock.style.display = 'block';
+    const min = Math.min(predicted, realVal) * 0.85;
+    const max = Math.max(predicted, realVal) * 1.05;
+    const pctP = ((predicted - min) / (max - min) * 100).toFixed(1);
+    const pctR = ((realVal - min) / (max - min) * 100).toFixed(1);
+
+    const wider = Math.max(pctP, pctR);
+    document.getElementById('barFill').style.cssText = `width:${wider}%; background: linear-gradient(90deg, var(--accent), var(--accent2))`;
+    document.getElementById('barLeft').textContent = `Predicho: ${predicted.toFixed(0)} W`;
+    document.getElementById('barRight').textContent = `Real: ${realVal.toFixed(0)} W`;
+  } else {
+    document.getElementById('comparisonBlock').style.display = 'none';
+  }
+
+  stats.forEach(s => {
+    const box = document.createElement('div');
+    box.className = `stat-box ${s.cls}`;
+    box.innerHTML = `<div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div>`;
+    statsGrid.appendChild(box);
+  });
+
+  // Equation
+  const eqBox = document.getElementById('equationBox');
+  let eqHtml = currentModel.equation.replace(/Y\s*=/, '<span>Y</span> =');
+  eqBox.innerHTML = '📐 ' + eqHtml;
+
+  document.getElementById('resultsCard').classList.add('visible');
+  document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+buildModelGrid();
+buildInputs();
+</script>
+</body>
+</html>
